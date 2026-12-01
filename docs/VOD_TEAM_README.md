@@ -39,9 +39,9 @@ Open `data/vods/catalog.csv` (every known Set 18 VOD, built by `scripts/vod_cata
 | BoxBox | ? | 18 | some |
 | dpei | dpei#NA1 | 19 | no |
 | Wasianiverson | ? | 23 | no |
-| robinsongz | ? | 20 | no |
+| robinsongz | robinsongz#888 (likely: 57 games in our Riot data) | 20 | no |
 | Cammy | ? | 27 | no |
-| Dishsoap | ? | 19 | no |
+| Dishsoap | dishsoap#NA21? (3 games in our Riot data, confirm) | 19 | no |
 | Setsuko | ? | 19 | no |
 | schnekec | ? | 18 | no |
 
