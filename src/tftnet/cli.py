@@ -45,7 +45,8 @@ def cmd_collect(a, s):
 
     client = RiotClient(s.riot_api_key, s.platform, s.region)
     if a.step in ("seed", "all"):
-        collect.seed_players(client, s)
+        collect.seed_players(client, s, tiers=tuple(t.strip() for t in a.tiers.split(",") if t.strip()),
+                             divisions=tuple(d.strip() for d in a.divisions.split(",") if d.strip()), pages=a.pages)
     if a.step in ("ids", "all"):
         collect.collect_match_ids(client, s, per_player=a.per_player, max_players=a.max_players)
     if a.step in ("matches", "all"):
@@ -99,8 +100,10 @@ def cmd_h1(a, s):
     res = pagerank.evaluate(train, test, n_boot=a.n_boot)
     res["rankings"].to_csv(s.processed_dir / "comp_rankings.csv")
     save_result(s, "h1", res)
+    print("Rankings fit and scored within each patch; rho = per-patch average, weighted by comps compared.")
     for k, v in res["spearman_vs_test"].items():
         print(f"{k:28s} rho={v['estimate']:+.3f}  [{v['ci_low']:+.3f}, {v['ci_high']:+.3f}]")
+    print(res["by_patch"].round(3).to_string(index=False))
 
 
 def cmd_h2(a, s):
@@ -110,8 +113,9 @@ def cmd_h2(a, s):
     save_result(s, "h2", res)
     sl = res["slope_per_extra_player"]
     print(f"placement change per extra same-comp player: {sl['estimate']:+.3f} [{sl['ci_low']:+.3f}, {sl['ci_high']:+.3f}], "
-          f"permutation p={res['permutation_p_one_sided']:.3f}")
+          f"permutation p={res['permutation_p_one_sided']:.3f}  (baseline per comp per patch)")
     print(res["by_k"])
+    print(res["by_patch"].round(3).to_string(index=False))
 
 
 def cmd_h3(a, s):
@@ -131,6 +135,31 @@ def cmd_coven(a, s):
     res = coven_track_a(labeled(s))
     save_result(s, "coven", res)
     print(res)
+
+
+def cmd_cascades(a, s):
+    from .analysis import cascades
+
+    path = Path(getattr(a, "events", None) or s.data_dir / "cascade_events.csv")
+    if not path.exists():
+        sys.exit(f"No events file at {path}. Copy data/cascade_events.example.csv there and fill in one row "
+                 "per pro VOD or tier-list update (see README).")
+    events = cascades.load_events(path)
+    leaders = None
+    if getattr(a, "leaders", None):
+        leaders = set(pd.read_csv(a.leaders, dtype=str)["puuid"].dropna())
+    res = cascades.analyze(labeled(s), events, window_days=getattr(a, "window", 3.0),
+                           min_games=getattr(a, "min_games", 200), leaders=leaders)
+    res["events"].to_csv(s.processed_dir / "cascade_events_scored.csv", index=False)
+    res["daily"].to_csv(s.processed_dir / "comp_daily_rates.csv", index=False)
+    save_result(s, "cascades", res)
+    print(res["summary"])
+    cols = [c for c in ("date", "comp", "kind", "status", "rate_pre", "rate_post", "lift", "placebo_p",
+                        "d_avg_placement", "patch_change_in_window") if c in res["events"].columns]
+    if cols:
+        print(res["events"][cols].to_string(index=False))
+    if "adoption" in res:
+        print(res["adoption"].to_string(index=False))
 
 
 def _gem(s):
@@ -154,7 +183,8 @@ def cmd_vod(a, s):
         m = vp.load_manifest(s)
         if a.games:
             m = m[m["game_id"].isin(a.games.split(","))]
-        df = vp.extract_economy(s, _gem(s), m, fps=a.fps)
+        df = (vp.extract_windows(s, _gem(s), m, fps=a.fps) if a.windows
+              else vp.extract_economy(s, _gem(s), m, fps=a.fps))
         old = pd.read_csv(raw_path) if raw_path.exists() else pd.DataFrame()
         if not old.empty:
             old = old[~old["game_id"].isin(df["game_id"].unique())]
@@ -273,6 +303,8 @@ def cmd_all(a, s):
     ns = argparse.Namespace(**vars(a))
     for fn in (cmd_parse, cmd_label, cmd_h1, cmd_h2, cmd_h3, cmd_coven):
         fn(ns, s)
+    if (s.data_dir / "cascade_events.csv").exists():
+        cmd_cascades(ns, s)
     if (s.vod_dir / "gemini_rounds_raw.csv").exists():
         for step in ("check", "build"):
             ns.step = step
@@ -319,6 +351,11 @@ def main(argv=None):
 
     c = sub.add_parser("collect", help="Riot API: seed players, match ids, matches")
     c.add_argument("step", choices=["seed", "ids", "matches", "all"])
+    c.add_argument("--tiers", default="challenger,grandmaster,master",
+                   help="seed: comma list; lower tiers (diamond ... iron) use --divisions and --pages. Put lower-rank "
+                        "pulls in their own folder: set TFTNET_DATA=data/lower")
+    c.add_argument("--divisions", default="I,II,III,IV")
+    c.add_argument("--pages", type=int, default=1, help="seed: pages per lower-tier division (~200 players each)")
     c.add_argument("--per-player", type=int, default=100)
     c.add_argument("--max-players", type=int)
     c.add_argument("--limit", type=int, help="max matches to fetch this run")
@@ -348,10 +385,18 @@ def main(argv=None):
         c.add_argument("--min-games", type=int, default=200)
         c.set_defaults(fn=fn)
 
+    c = sub.add_parser("cascades", help="pick-rate jumps after pro VODs and tier-list updates (event study)")
+    c.add_argument("--events", help="events CSV (default: data/cascade_events.csv)")
+    c.add_argument("--window", type=float, default=3.0, help="days before and after each event")
+    c.add_argument("--min-games", type=int, default=200, help="min player-games in each window")
+    c.add_argument("--leaders", help="CSV with a puuid column (pros, streamers) for first-adoption lead times")
+    c.set_defaults(fn=cmd_cascades)
+
     c = sub.add_parser("vod", help="Gemini VOD pipeline")
     c.add_argument("step", choices=["test-one", "extract", "check", "review", "build", "boards"])
     c.add_argument("--fps", type=float, default=0.25)
     c.add_argument("--games", help="comma-separated game_ids to (re)extract")
+    c.add_argument("--windows", action="store_true", help="one call per ~1-minute window (for small models)")
     c.set_defaults(fn=cmd_vod)
 
     c = sub.add_parser("h4", help="streaks and economy on VOD data")

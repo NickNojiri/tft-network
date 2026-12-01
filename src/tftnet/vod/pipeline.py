@@ -44,7 +44,7 @@ def _cached_call(s: Settings, gem, name: str, **kw) -> dict:
     if path.exists():
         return json.loads(path.read_text())
     parsed, text, api = gem.ask_video(**kw)
-    rec = {"request": {k: v for k, v in kw.items() if k != "schema"}, "api": api, "raw_text": text,
+    rec = {"request": {k: v for k, v in kw.items() if k != "schema"}, "api": api, "model": getattr(gem, "model", None), "raw_text": text,
            "parsed": parsed.model_dump() if parsed else None}
     rec["request"]["prompt"] = rec["request"]["prompt"][:400] + "..."
     target = path if parsed else path.with_suffix(".failed.json")  # failed parses are retried next run
@@ -53,25 +53,115 @@ def _cached_call(s: Settings, gem, name: str, **kw) -> dict:
 
 
 # ---------------------------------------------------------------- pass 1
-def extract_economy(s: Settings, gem, manifest: pd.DataFrame, fps: float = 0.25) -> pd.DataFrame:
-    tables = []
+def _chunks(start: float, end: float, chunk_s: float, overlap: float = 30.0) -> list[tuple[float, float]]:
+    out, a = [], start
+    while a < end:
+        b = min(end, a + chunk_s)
+        if end - b < 120:  # do not leave a tiny tail chunk
+            b = end
+        out.append((a, b))
+        a = b - overlap if b < end else end
+    return out
+
+
+def extract_economy(s: Settings, gem, manifest: pd.DataFrame, fps: float = 0.25, chunk_s: float = 480,
+                    workers: int = 4) -> pd.DataFrame:
+    """One Gemini call per chunk of each game (a whole game in one call is slow and often 503s).
+    Chunks overlap by 30 s; a stage seen twice keeps the reading with the fewest missing values."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    jobs = []
     for g in manifest.itertuples(index=False):
-        rec = _cached_call(s, gem, f"{g.game_id}__economy", url=g.video_url,
-                           prompt=prompts.economy_prompt(g.streamer_name), schema=EconomyTable,
-                           start_s=float(g.start_s), end_s=float(g.end_s), fps=fps)
-        if not rec["parsed"]:
-            log.warning("%s: Gemini output did not parse; see %s", g.game_id, _cache(s, f"{g.game_id}__economy"))
-            continue
+        for k, (a, b) in enumerate(_chunks(float(g.start_s), float(g.end_s), chunk_s)):
+            jobs.append((g, k, a, b))
+
+    def run(job):
+        g, k, a, b = job
+        name = f"{g.game_id}__economy_c{k}"
+        try:
+            rec = _cached_call(s, gem, name, url=g.video_url, prompt=prompts.economy_prompt(g.streamer_name),
+                               schema=EconomyTable, start_s=a, end_s=b, fps=fps)
+        except Exception as e:  # keep going; the chunk is retried on the next run
+            log.warning("%s: call failed: %s", name, str(e)[:200])
+            return None
+        if not rec["parsed"] or not rec["parsed"]["rounds"]:
+            return None
         df = pd.DataFrame(rec["parsed"]["rounds"])
         df.insert(0, "game_id", g.game_id)
+        df["chunk"] = k
         df["video_s"] = df["timestamp"].map(ts_seconds)
         # Timestamps may be relative to the clip or to the full video. Detect and store absolute time.
-        clip_len = float(g.end_s) - float(g.start_s)
-        if df["video_s"].max() <= clip_len + 60:
-            df["video_s"] = df["video_s"] + float(g.start_s)
+        if df["video_s"].max() <= (b - a) + 60 and a > (b - a) + 60:
+            df["video_s"] = df["video_s"] + a
         df["final_placement_gemini"] = rec["parsed"].get("final_placement")
-        tables.append(df)
-    return pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
+        return df
+
+    with ThreadPoolExecutor(workers) as ex:
+        parts = [p for p in ex.map(run, jobs) if p is not None]
+    if not parts:
+        return pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    df["n_missing"] = df[["gold", "hp", "level"]].isna().sum(axis=1)
+    df["stage_idx"] = df["stage"].map(stage_index)
+    df = (df.sort_values(["game_id", "stage_idx", "n_missing", "chunk"])
+            .drop_duplicates(["game_id", "stage"], keep="first"))
+    fp = df.groupby("game_id")["final_placement_gemini"].agg(lambda x: x.dropna().iloc[-1] if x.notna().any() else np.nan)
+    df["final_placement_gemini"] = df["game_id"].map(fp)
+    return df.drop(columns=["n_missing", "stage_idx"]).reset_index(drop=True)
+
+
+def extract_windows(s: Settings, gem, manifest: pd.DataFrame, fps: float = 0.5, win_s: float = 60,
+                    step_s: float = 50, workers: int = 4) -> pd.DataFrame:
+    """One short call per ~1-round window. Small models read single frames well but lose track of time on
+    long clips, so every round comes from a window of about one minute with clip-relative seconds."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .schema import WindowTable
+
+    jobs = []
+    for g in manifest.itertuples(index=False):
+        a, k = float(g.start_s), 0
+        while a < float(g.end_s):
+            jobs.append((g, k, a, min(a + win_s, float(g.end_s))))
+            a += step_s
+            k += 1
+
+    def run(job):
+        g, k, a, b = job
+        name = f"{g.game_id}__w{k:03d}"
+        try:
+            rec = _cached_call(s, gem, name, url=g.video_url, prompt=prompts.window_prompt(g.streamer_name),
+                               schema=WindowTable, start_s=a, end_s=b, fps=fps)
+        except Exception as e:
+            log.warning("%s: call failed: %s", name, str(e)[:300])
+            return None
+        p = rec["parsed"]
+        if not p:
+            return None
+        df = pd.DataFrame(p["rounds"])
+        if df.empty:
+            df = pd.DataFrame(columns=["stage", "seconds_into_clip", "gold", "hp", "level", "augment_picked"])
+        df.insert(0, "game_id", g.game_id)
+        df["window"] = k
+        df["video_s"] = a + pd.to_numeric(df["seconds_into_clip"], errors="coerce")
+        df["placement_screen"] = p.get("placement_screen")
+        return df
+
+    with ThreadPoolExecutor(workers) as ex:
+        parts = [p for p in ex.map(run, jobs) if p is not None]
+    if not parts:
+        return pd.DataFrame()
+    df = pd.concat(parts, ignore_index=True)
+    fp = df.groupby("game_id")["placement_screen"].agg(lambda x: x.dropna().iloc[-1] if x.notna().any() else np.nan)
+    df = df[df["stage"].notna()].copy()
+    df["n_missing"] = df[["gold", "hp", "level"]].isna().sum(axis=1)
+    df["n_reads"] = df.groupby(["game_id", "stage"])["stage"].transform("size")
+    df = df.sort_values(["game_id", "stage", "n_missing", "video_s"]).drop_duplicates(["game_id", "stage"])
+    df["stage_idx"] = df["stage"].map(stage_index)
+    df["final_placement_gemini"] = df["game_id"].map(fp)
+    df["timestamp"] = df["video_s"].map(lambda v: f"{int(v // 3600)}:{int(v % 3600 // 60):02d}:{int(v % 60):02d}")
+    return (df.sort_values(["game_id", "stage_idx"])
+              .drop(columns=["n_missing", "stage_idx", "seconds_into_clip", "placement_screen"]).reset_index(drop=True))
 
 
 # ---------------------------------------------------------------- Gemini self-review

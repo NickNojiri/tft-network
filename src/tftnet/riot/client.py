@@ -66,7 +66,14 @@ class RiotClient:
         for attempt in range(self.max_retries):
             self.limiter.wait()
             self.calls += 1
-            resp = self.session.get(url, params=params, timeout=30)
+            try:
+                resp = self.session.get(url, params=params, timeout=30)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                # Network blips (connection reset, Wi-Fi drop) happen on all-night pulls: wait and retry.
+                wait = min(60.0, 5.0 * 2 ** attempt)
+                log.warning("%s, retrying in %.0fs (attempt %d)", type(e).__name__, wait, attempt + 1)
+                time.sleep(wait)
+                continue
             if resp.status_code == 200:
                 return resp.json()
             if resp.status_code in (401, 403):
@@ -90,6 +97,11 @@ class RiotClient:
     def league(self, tier: str, queue: str = "RANKED_TFT") -> dict:
         """tier in {'challenger','grandmaster','master'}. Entries include puuid."""
         return self._get(f"{self.platform_host}/tft/league/v1/{tier}", {"queue": queue}) or {"entries": []}
+
+    def league_entries(self, tier: str, division: str, page: int = 1, queue: str = "RANKED_TFT") -> list[dict]:
+        """Ranks below Master, e.g. ('GOLD', 'II'). One page holds up to ~200 entries, each with a puuid."""
+        url = f"{self.platform_host}/tft/league/v1/entries/{tier.upper()}/{division.upper()}"
+        return self._get(url, {"queue": queue, "page": page}) or []
 
     def match_ids(self, puuid: str, start_time: int | None = None, count: int = 100, start: int = 0) -> list[str]:
         params: dict[str, Any] = {"count": count, "start": start}

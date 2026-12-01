@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 data/raw/
 data/processed/
+data/lower/
+data/regions/
 data/vods/raw/
 data/vods/gemini_rounds_*.csv
 data/static/cdragon_*

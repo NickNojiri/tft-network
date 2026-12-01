@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 
 class RoundRow(BaseModel):
     stage: str = Field(description="Stage-round shown at top center of the HUD, like '3-2'")
-    timestamp: str = Field(description="Video time when this planning phase starts, MM:SS or HH:MM:SS")
-    gold: Optional[int] = Field(None, description="Streamer's gold, bottom center above the shop. null if unreadable")
+    timestamp: str = Field(description="Video time of the last planning frame before this round's combat, MM:SS or HH:MM:SS")
+    gold: Optional[int] = Field(None, description="Streamer's gold in that frame, bottom center above the shop. null if unreadable")
     hp: Optional[int] = Field(None, description="Streamer's HP from the player list on the right edge. null if unreadable")
     level: Optional[int] = Field(None, description="Streamer's tactician level, bottom left. null if unreadable")
     augment_picked: Optional[str] = Field(None, description="Augment name chosen this round, only on augment-selection rounds")
@@ -18,6 +18,20 @@ class RoundRow(BaseModel):
 class EconomyTable(BaseModel):
     rounds: list[RoundRow]
     final_placement: Optional[int] = Field(None, description="Streamer's final placement 1-8 if shown")
+
+
+class WindowRound(BaseModel):
+    stage: str = Field(description="Stage-round at the top center in the last planning frame, like '3-2'")
+    seconds_into_clip: int = Field(description="Seconds from the start of THIS clip to that last planning frame")
+    gold: Optional[int] = Field(None, description="Streamer's gold in that frame. null if unreadable")
+    hp: Optional[int] = Field(None, description="Streamer's HP in that frame. null if unreadable")
+    level: Optional[int] = Field(None, description="Streamer's level in that frame. null if unreadable")
+    augment_picked: Optional[str] = None
+
+
+class WindowTable(BaseModel):
+    rounds: list[WindowRound]
+    placement_screen: Optional[int] = Field(None, description="Streamer's final placement if the end-of-game placement is shown in this clip")
 
 
 class TraitCount(BaseModel):

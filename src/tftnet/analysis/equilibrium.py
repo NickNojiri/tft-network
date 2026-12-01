@@ -58,6 +58,11 @@ def dynamics(table: pd.DataFrame) -> dict:
 
 
 def analyze(df: pd.DataFrame, min_games: int = 200) -> dict:
+    """Every row of the table is one comp in one patch; pick rates and placements are never pooled across
+    patches. The static test is reported per patch and over all comp-patch rows; dynamics compares
+    consecutive patches."""
     t = comp_patch_table(df, min_games=min_games)
-    static = {"spearman_pickrate_vs_dist": spearman(t["pick_rate"], t["dist_from_4_5"]) if len(t) else np.nan}
+    per_patch = {str(p): spearman(g["pick_rate"], g["dist_from_4_5"]) for p, g in t.groupby("patch")} if len(t) else {}
+    static = {"spearman_pickrate_vs_dist": spearman(t["pick_rate"], t["dist_from_4_5"]) if len(t) else np.nan,
+              "by_patch": per_patch}
     return {"table": t, "static": static, "dynamics": dynamics(t)}

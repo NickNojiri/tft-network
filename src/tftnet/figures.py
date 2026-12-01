@@ -47,7 +47,7 @@ def ranking_comparison(h1: dict, path: Path) -> Path:
     colors = [BLUE if n.startswith("pagerank") else ORANGE if n == "bradley_terry" else GREY for n in names]
     ax.barh(names, est, xerr=err, color=colors, capsize=3)
     ax.axvline(0, color="black", lw=0.6)
-    ax.set_xlabel("Spearman with held-out performance (95% CI)")
+    ax.set_xlabel("Spearman with held-out performance, within patch (95% CI)")
     ax.set_title("H1: which ranking predicts held-out placement?")
     fig.tight_layout()
     fig.savefig(path)
@@ -66,7 +66,8 @@ def congestion_plot(h2: dict, path: Path) -> Path:
     ax.set_xticks([1, 2, 3], ["1 (alone)", "2", "3+"])
     ax.set_xlabel("Players on the same comp in the lobby")
     ax.set_ylabel("Average placement (lower is better)")
-    ax.set_title(f"H2: +{s['estimate']:.2f} places per extra player (95% CI {s['ci_low']:.2f} to {s['ci_high']:.2f})")
+    ax.set_title(f"H2: {s['estimate']:+.2f} places per extra player, within patch (95% CI {s['ci_low']:.2f} to {s['ci_high']:.2f})",
+                 fontsize=9)
     ax.legend(frameon=False)
     fig.tight_layout()
     fig.savefig(path)

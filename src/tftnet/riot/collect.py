@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,16 +17,34 @@ from .client import RiotClient, write_json
 log = logging.getLogger(__name__)
 
 
-def seed_players(client: RiotClient, s: Settings, tiers=("challenger", "grandmaster", "master")) -> Path:
-    """Save the current Master+ puuid list. Run this BEFORE Set 19 (Dec 1) resets the ladder."""
+APEX_TIERS = ("challenger", "grandmaster", "master")
+
+
+def seed_players(client: RiotClient, s: Settings, tiers=APEX_TIERS,
+                 divisions=("I", "II", "III", "IV"), pages: int = 1) -> Path:
+    """Save the current puuid list. Run this BEFORE Set 19 (Dec 1) resets the ladder.
+    Master+ comes from the league lists. Lower tiers (diamond ... iron) come from the paged entries
+    endpoint, `pages` pages per division. Keep lower-rank pulls in their own TFTNET_DATA folder so they
+    don't mix with the Master+ data."""
     rows = []
     for tier in tiers:
-        data = client.league(tier)
-        for e in data.get("entries", []):
+        if tier.lower() in APEX_TIERS:
+            entries = client.league(tier.lower()).get("entries", [])
+            labels = [tier.upper()] * len(entries)
+        else:
+            entries, labels = [], []
+            for div in divisions:
+                for page in range(1, pages + 1):
+                    got = client.league_entries(tier, div, page)
+                    entries += got
+                    labels += [f"{tier.upper()} {div}"] * len(got)
+                    if not got:
+                        break
+        for e, label in zip(entries, labels):
             if e.get("puuid"):
-                rows.append({"puuid": e["puuid"], "tier": tier.upper(), "lp": e.get("leaguePoints"),
+                rows.append({"puuid": e["puuid"], "tier": label, "lp": e.get("leaguePoints"),
                              "wins": e.get("wins"), "losses": e.get("losses")})
-        log.info("%s: %d players", tier, len(data.get("entries", [])))
+        log.info("%s: %d players", tier, len(entries))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
     path = s.raw_dir / f"seed_{stamp}.json"
     write_json(path, rows)
@@ -56,6 +75,9 @@ def collect_match_ids(client: RiotClient, s: Settings, per_player: int = 100, ma
 def collect_matches(client: RiotClient, s: Settings, limit: int | None = None) -> int:
     ids = [x for x in (s.raw_dir / "match_ids_all.txt").read_text().split() if x]
     todo = [m for m in ids if not (s.matches_dir / f"{m}.json").exists()]
+    # Fixed shuffle: a partial pull (key expiry, --limit) then covers the whole set evenly instead of
+    # only its oldest weeks, which the cascade study needs.
+    random.Random(0).shuffle(todo)
     if limit:
         todo = todo[:limit]
     log.info("%d matches cached, %d to fetch", len(ids) - len(todo), len(todo))

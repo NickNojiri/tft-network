@@ -22,9 +22,28 @@ def economy_prompt(streamer_name: str) -> str:
         "This is a full Teamfight Tactics (Set 18) game recorded from the streamer's point of view. "
         f"The streamer's in-game name is '{streamer_name}'; read HP from that row of the player list.\n"
         f"{HUD_LAYOUT}\n"
-        "For EVERY round, at the start of the planning phase, report: stage-round, video timestamp, the "
-        "streamer's gold, HP and level. On augment-selection rounds, also report the augment the streamer picked "
+        "Rounds run in this order: 1-1 to 1-4, then 2-1 to 2-7, 3-1 to 3-7, and so on; x-4 from stage 2 on is a "
+        "carousel. For EVERY round, use ONE frame: the last frame of that round's planning phase, just before "
+        "combat begins (planning timer near 0). From that same frame report: the stage-round shown at the top "
+        "center, the video timestamp of that frame, and the streamer's gold, HP and level. Gold here is what the "
+        "streamer kept after buying and rolling; HP is before this round's combat. On augment-selection rounds, also report the augment the streamer picked "
         "(use the exact name from the list below). Report the streamer's final placement if it is shown.\n"
+        f"{RULES}\n"
+        f"Augment names: {', '.join(allowed_names()['augments'])}"
+    )
+
+
+def window_prompt(streamer_name: str) -> str:
+    return (
+        "This short clip is part of a Teamfight Tactics (Set 18) game from the streamer's point of view. "
+        f"The streamer's in-game name is '{streamer_name}'; read HP from that row of the player list.\n"
+        f"{HUD_LAYOUT}\n"
+        "Find every round whose planning phase ENDS inside this clip (the planning timer runs out and combat "
+        "begins). For each one, use the last planning frame before combat and report from that frame: the "
+        "stage-round at the top center, the seconds from the start of this clip to that frame, and the streamer's "
+        "gold, HP and level. If the streamer picks an augment in this clip, report its exact name on that round. "
+        "If the end-of-game placement screen appears, report the placement. If no planning phase ends in the "
+        "clip, return an empty list.\n"
         f"{RULES}\n"
         f"Augment names: {', '.join(allowed_names()['augments'])}"
     )

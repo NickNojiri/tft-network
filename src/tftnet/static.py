@@ -1,6 +1,8 @@
 """Static Set 18 game data (from Mobalytics) and name normalization helpers.
 
-Riot match JSON uses ids like ``TFT18_Ahri`` / ``TFT18_Blossom`` / ``DA_InfinityEdge``.
+Riot match JSON uses ids like ``DA_18_Ahri`` and ``DA_Sentinel18`` (both forms in the same match),
+variants like ``DA_Nidalee18_AP`` / ``DA_18_Akali_AD`` / ``DA_Lux18_Base``, and traits like
+``DA_18_Blossom`` / ``DA_Juggernaut18`` (seen 2026-11-18, docs/findings.md Q3).
 Static files use display names. ``norm()`` maps both to a common key.
 """
 from __future__ import annotations
@@ -13,8 +15,8 @@ import pandas as pd
 
 from .config import get_settings
 
-# Display-name aliases where Riot ids are likely to differ from display names. UNVERIFIED: extend
-# from docs/findings.md once real character_ids are seen.
+# Riot ids that differ from display names. sentry/crimsonraptor/elderdragon/gnarsmall/emerald were seen in
+# real Set 18 matches (docs/findings.md Q3, Q7).
 ALIASES = {
     "sentry": "pebbles",
     "crimsonraptor": "mamabeak",
@@ -22,7 +24,14 @@ ALIASES = {
     "murkwolf": "murkwolf",
     "elderdragon": "theelderdragon",
     "eldritch": "blackthorn",
+    "gnarsmall": "gnar",
+    "emerald": "emeraldaspect",
 }
+
+# The set number Riot appends to some ids (DA_Sentinel18, DA_Nidalee18_AP). Only stripped right after a
+# letter and before '_' or the end, so names that merely contain digits are left alone.
+_SET_SUFFIX = re.compile(r"(?<=[A-Za-z])18(?=_|$)")
+_VARIANT = re.compile(r"_(AP|AD|Base)$")  # DA_Nidalee18_AP, DA_18_Akali_AD, DA_Lux18_Base
 
 
 def norm(name: str | None) -> str:
@@ -32,6 +41,7 @@ def norm(name: str | None) -> str:
     s = str(name)
     s = re.sub(r"^(TFT\d*(_\d+)?|DA(_\d+)?)_", "", s)  # TFT18_Ahri, TFT18_5_x, DA_18_EmblemFae
     s = re.sub(r"^(Item_|Augment_|Trait_|Emblem)", "", s)
+    s = _VARIANT.sub("", _SET_SUFFIX.sub("", s))
     s = re.sub(r"[^a-z0-9]", "", s.lower())
     return ALIASES.get(s, s)
 
@@ -42,6 +52,17 @@ def is_lux(unit_id: str) -> bool:
 
 def _static_dir() -> Path:
     return get_settings().static_dir
+
+
+@lru_cache(maxsize=None)
+def patches() -> pd.DataFrame:
+    """Set 18 patch start times (data/static/patches.csv), sorted, with start_ms in unix milliseconds.
+    Starts are 00:00 Pacific on the live date; mid-patches (18.xb) stay inside their patch."""
+    df = pd.read_csv(_static_dir() / "patches.csv", dtype={"patch": str})
+    # Via a timedelta so the result is milliseconds whatever resolution pandas parses to.
+    df["start_ms"] = (pd.to_datetime(df["start_utc"], utc=True) - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)
+    df["confirmed"] = df["confirmed"].astype(str).str.lower().eq("yes")
+    return df.sort_values("start_ms").reset_index(drop=True)
 
 
 @lru_cache(maxsize=None)

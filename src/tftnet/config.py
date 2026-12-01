@@ -29,11 +29,11 @@ class Settings:
     out_dir: Path = field(default_factory=lambda: Path(os.environ.get("TFTNET_OUT", REPO_ROOT / "out")))
     static_dir: Path = field(default_factory=lambda: Path(os.environ.get("TFTNET_STATIC", REPO_ROOT / "data" / "static")))
 
-    riot_api_key: str = field(default_factory=lambda: os.environ.get("RIOT_API_KEY", ""))
+    riot_api_key: str = field(repr=False, default_factory=lambda: os.environ.get("RIOT_API_KEY", ""))
     platform: str = field(default_factory=lambda: os.environ.get("RIOT_PLATFORM", "na1"))
     region: str = field(default_factory=lambda: os.environ.get("RIOT_REGION", "americas"))
 
-    gemini_api_key: str = field(default_factory=lambda: os.environ.get("GEMINI_API_KEY", ""))
+    gemini_api_key: str = field(repr=False, default_factory=lambda: os.environ.get("GEMINI_API_KEY", ""))
     gemini_model: str = field(default_factory=lambda: os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"))
 
     tft_set: int = field(default_factory=lambda: int(os.environ.get("TFT_SET", "18")))

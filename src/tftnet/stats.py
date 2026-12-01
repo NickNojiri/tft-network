@@ -38,7 +38,7 @@ def mean_ci_by_match(df: pd.DataFrame, col: str, n_boot: int = 300, seed: int = 
 def spearman(x, y) -> float:
     x, y = np.asarray(x, float), np.asarray(y, float)
     ok = np.isfinite(x) & np.isfinite(y)
-    if ok.sum() < 3:
+    if ok.sum() < 3 or np.ptp(x[ok]) == 0 or np.ptp(y[ok]) == 0:  # undefined for a constant input
         return float("nan")
     return float(sps.spearmanr(x[ok], y[ok]).statistic)
 
@@ -48,13 +48,27 @@ def ols(y: np.ndarray, X: np.ndarray) -> np.ndarray:
     return beta
 
 
-def fe_slope(df: pd.DataFrame, y: str, x: str, fe: list[str]) -> float:
-    """Slope of y on x with fixed effects (dummies) for each column in fe."""
+def fe_slope(df: pd.DataFrame, y: str, x: str, fe: list[str], tol: float = 1e-10, max_iter: int = 500) -> float:
+    """Slope of y on x with fixed effects for each column in fe. Same answer as OLS with a dummy per
+    group, computed by demeaning within groups (alternating between fe columns until it settles), so it
+    stays fast with hundreds of thousands of rows and thousands of groups."""
     d = df[[y, x] + fe].dropna()
-    X = [np.ones(len(d)), d[x].to_numpy(float)]
-    for col in fe:
-        dummies = pd.get_dummies(d[col], drop_first=True, dtype=float)
-        if dummies.shape[1]:
-            X.append(dummies.to_numpy())
-    Xm = np.column_stack([a if a.ndim == 2 else a[:, None] for a in X])
-    return float(ols(d[y].to_numpy(float), Xm)[1])
+    if not len(d):
+        return float("nan")
+    yv, xv = d[y].to_numpy(float), d[x].to_numpy(float)
+    codes = [pd.factorize(d[c])[0] for c in fe]
+    counts = [np.bincount(c) for c in codes]
+
+    def demean(v):
+        v = v - v.mean()
+        for _ in range(max_iter if len(codes) > 1 else 1):
+            prev = v
+            for c, n in zip(codes, counts):
+                v = v - (np.bincount(c, weights=v, minlength=len(n)) / n)[c]
+            if len(codes) == 1 or np.max(np.abs(v - prev)) < tol:
+                break
+        return v
+
+    yd, xd = demean(yv), demean(xv)
+    denom = float(xd @ xd)
+    return float(xd @ yd / denom) if denom > 1e-12 else float("nan")

@@ -1,0 +1,96 @@
+\documentclass[runningheads]{llncs}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small,skip=3pt]{caption}
+\usepackage{xcolor}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+% Robustness numbers (filled from out/report_full/robust.json)
+\newcommand{\RobLobby}{0.45, CI 0.43--0.46}
+\newcommand{\RobFinished}{0.36, CI 0.35--0.37}
+\newcommand{\RobCells}{75 of 76 patch-server cells, median 0.36}
+
+\begin{document}
+\title{Copying the Crowd: Meta Herding as a Congestion Game in an Online Strategy Game Network}
+\titlerunning{Copying the Crowd: Meta Herding in Teamfight Tactics}
+\author{Group Member 1 \and Group Member 2 \and Group Member 3 \and Group Member 4 \and Group Member 5 \and Group Member 6}
+\authorrunning{CECS 427 Group}
+\institute{California State University, Long Beach, Long Beach, CA 90840, USA}
+\maketitle
+
+\begin{abstract}
+Online multiplayer games are social networks in which strategies spread from guide sites and streamers to thousands of players at once. In Teamfight Tactics (TFT), eight players draft units from one shared pool, so players who copy the same strategy (a \emph{comp}) compete for the same units. Using 135{,}595 ranked Master+ games from 12 servers, we model comp choice as a congestion game. Each extra player on your comp costs 0.36 places on every server, through an all-pay contest for upgraded units. Players over-play the \emph{popular} comps (the top three at $1.7\times$ their Nash equilibrium share) and under-play the strongest, as cascade models predict. We propose a \emph{Nash tier list} and an in-game contest indicator.
+\keywords{Congestion games \and Nash equilibrium \and Information cascades \and PageRank \and Community detection}
+\end{abstract}
+
+\section{Introduction}
+\textbf{Motivation.} A game's ``meta'' is the set of strategies its community agrees are best. In TFT, websites and streamers publish tier lists, and within hours of a patch much of the ladder copies the same few comps, the one-to-many diffusion behind viral trends. Here copying has a direct cost: all eight players in a lobby draw from one shared unit pool, so two players on the same comp shrink each other's odds of finding and upgrading their units.
+
+\textbf{Problem statement.} Do players herd onto popular comps, and what does it cost them? We ask (Q1) how much sharing a comp costs and why, (Q2) whether real pick rates match the Nash equilibrium of the comp-choice game, and (Q3) what should guide comp choice instead of popularity.
+
+\textbf{Related work.} Information cascades and herding occur when people infer quality from others' choices rather than their own information~\cite{bikh92,banerjee92},~\cite[Ch.~16]{easley10}; in an online music market, social influence made popularity more unequal and less tied to quality~\cite{salganik06},~\cite[Ch.~18]{easley10}. Choosing a resource that loses value as more people choose it is a congestion game, which always has a pure Nash equilibrium~\cite{rosenthal73,nash50},~\cite[Ch.~6, 8]{easley10}; the El Farol and minority games study the same crowding~\cite{arthur94,challet97}. Contests in which everyone pays and one wins are all-pay auctions~\cite{baye96},~\cite[Ch.~9]{easley10}. We use PageRank~\cite{page99},~\cite[Ch.~14]{easley10} and Louvain communities~\cite{blondel08},~\cite[Ch.~3]{easley10}.
+
+\section{Notation and Model}
+\textbf{Data.} Through the public Riot Games API we collected every ranked Set 18 game (patches 18.1--18.7) of Master+ players on 12 servers (NA, EUW, EUNE, KR, JP, OCE, RU, TR, SG, TW, VN, ME), plus 6{,}842 NA Silver--Diamond games. Each of 1.08M boards is labeled with its closest TFT Academy guide comp (96.5\% matched). Every estimate is within patch and server. Limitations: we see final boards only, at most 100 games per player, and labels are approximate.
+
+\textbf{Comp-choice game.} A lobby has $N=8$ players, each choosing a comp $c\in C$. With $n_c$ players on $c$ and $m_c$ players on \emph{other} comps of $c$'s unit community, a player's expected placement (lower is better) is
+\begin{equation}
+u_c = a_c + \beta\,(n_c-1) + \gamma\, m_c ,
+\end{equation}
+where $a_c$ is $c$'s uncontested strength. A comp is a \emph{dominant strategy} if it is best for every $n_c$. With pick shares $x_c$, a player expects $(N-1)qx_c$ opponents on $c$ ($q$ = labeled share). In a Nash equilibrium every played comp gives the same expected placement $\lambda$ and no player gains by switching:
+\begin{equation}
+x^*_c = \max\!\big(0,\ (\lambda - a_c)/(\beta (N-1) q)\big), \qquad \textstyle\sum_c x^*_c = 1 .
+\end{equation}
+Placements are relative (the lobby average is 4.5), so herding moves places from crowded players to everyone else.
+
+\textbf{Comp networks.} In the \emph{shared-unit graph}, comps are linked by the cosine similarity of their unit usage (edges above 0.35); Louvain communities group comps that compete for the same units (Fig.~\ref{fig:net}). In the \emph{beat graph}, every pair of players on different comps in a lobby adds an edge from the lower-placed comp to the higher, weighted by the placement gap; $PR(v)=\frac{1-d}{|C|}+d\sum_{u\to v}PR(u)\,w_{uv}/\sum_t w_{ut}$ with $d=0.85$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{fig_network.png}
+\caption{Comp network, NA Master+ patch 18.4: edges join comps sharing units, node size is PageRank, colors are the four Louvain communities (modularity 0.41).}
+\label{fig:net}
+\end{figure}
+
+\section{Results and Proposed Solution}
+\textbf{Q1: sharing costs places through contested units.} Within comp $\times$ patch $\times$ server, each extra player on your comp costs $\hat\beta=0.36$ places (95\% CI 0.35--0.37); the slope is 0.33--0.40 on all 12 servers and 0.37 at Silver--Diamond. It holds within the same lobby (\RobLobby), on finished boards (\RobFinished) and in \RobCells. Contested players finish with far fewer 3-star units (Fig.~\ref{fig:contest}b), $-0.10$ per extra player even at equal placement: like an all-pay auction~\cite{baye96}, every contestant spends gold rolling for the same units and at most one gets the upgrade. The contest spreads through the network: a different comp from your Louvain community costs $\hat\gamma=0.07$ places (CI 0.067--0.074).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_contest.png}
+\caption{All Master+ servers, by how many lobby players share your comp: (a) average placement, (b) 3-star units per board.}
+\label{fig:contest}
+\end{figure}
+
+\textbf{Q2: players herd onto popular, not strong, comps.} We pick each server-patch's strongest comp on 70\% of games and test it on the other 30\%: it averages 3.57 alone, 3.85 shared by two and 4.25 by three or more, still better than a middle comp played alone (4.48) in 24 of 26 server-patches. The best comp is nearly dominant, so the problem is \emph{which} comps players crowd. Real shares agree only weakly with Nash shares (median Spearman $\rho=0.35$, 26 server-patches); the three most-picked comps are over-played in 72\% of cases, at a median $1.7\times$ their equilibrium share (Fig.~\ref{fig:nash}). In NA 18.4, Invoker Ahri held 10.5\% of boards against an equilibrium 1.8\%, while the strongest comp, Dragon Draven, held 3.9\% against 13.9\%. Players best-respond only weakly: comps that over-performed in a patch's first half gained share in its second ($\rho=0.17$, CI 0.11--0.23), too little to close the gap between popularity and quality that cascade models predict~\cite{bikh92,salganik06}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_nash.png}
+\caption{Real vs.\ Nash share of the 10 most-picked comps, NA Master+ 18.4.}
+\label{fig:nash}
+\end{figure}
+
+\textbf{Q3: strength, not popularity, predicts results.} On held-out games, ranking comps by uncontested strength $a_c$ correlates 0.69 with their placement, against 0.32 for pick rate. PageRank beats pick rate on all 12 servers but only slightly (0.28 vs.\ 0.25), and a plain average placement does better (0.33).
+
+\textbf{Proposed solution: a Nash tier list.} S-to-C tier lists treat the top comp as best no matter who else plays it. We propose that guide sites publish, per comp, its uncontested strength $a_c$, its Nash share $x^*_c$ from Eq.~(2) and its real share $x_c$, flagging comps with $x_c\gg x^*_c$ as over-played, so players best-respond to the crowd instead of copying it. In game, Riot could show how many copies of a comp's key units remain in the pool, so players see a contest before paying for it. Both are \emph{feasible} (public API inputs; stats sites already compute pick rates) and \emph{ethical} (they add information without restricting choice). Limit: a crowding-aware ranking forecasts held-out placement no better than strength alone (0.69 vs.\ 0.69); its value is showing where shares should move.
+
+\section{Conclusion and Future Work}
+Viewing a game community as a social network exposes a measurable cost of herding: sharing a comp costs 0.36 places on every server through an all-pay contest for units that also spreads to neighboring comps. The strongest comps stay worth playing, but players crowd the popular ones at well above Nash shares and shift toward strong comps only slowly. A Nash tier list and a contest indicator let players best-respond instead of copy. Future work: time pick-rate jumps against guide and stream releases to test the cascade directly, and separate player skill from comp strength.
+
+\renewcommand{\small}{\scriptsize}
+\begin{thebibliography}{99}
+\bibitem{arthur94} Arthur, W.B.: Inductive reasoning and bounded rationality. Am. Econ. Rev. \textbf{84}(2), 406--411 (1994)
+\bibitem{banerjee92} Banerjee, A.V.: A simple model of herd behavior. Q. J. Econ. \textbf{107}(3), 797--817 (1992)
+\bibitem{baye96} Baye, M.R., Kovenock, D., de Vries, C.G.: The all-pay auction with complete information. Econ. Theory \textbf{8}(2), 291--305 (1996)
+\bibitem{bikh92} Bikhchandani, S., Hirshleifer, D., Welch, I.: A theory of fads, fashion, custom, and cultural change as informational cascades. J. Polit. Econ. \textbf{100}(5), 992--1026 (1992)
+\bibitem{blondel08} Blondel, V.D., Guillaume, J.L., Lambiotte, R., Lefebvre, E.: Fast unfolding of communities in large networks. J. Stat. Mech. \textbf{2008}(10), P10008 (2008)
+\bibitem{challet97} Challet, D., Zhang, Y.C.: Emergence of cooperation and organization in an evolutionary game. Physica A \textbf{246}(3--4), 407--418 (1997)
+\bibitem{easley10} Easley, D., Kleinberg, J.: Networks, Crowds, and Markets: Reasoning about a Highly Connected World, 1st edn. Cambridge University Press (2010)
+\bibitem{nash50} Nash, J.F.: Equilibrium points in n-person games. PNAS \textbf{36}(1), 48--49 (1950)
+\bibitem{page99} Page, L., Brin, S., Motwani, R., Winograd, T.: The PageRank citation ranking: Bringing order to the web. Tech. rep., Stanford InfoLab (1999)
+\bibitem{rosenthal73} Rosenthal, R.W.: A class of games possessing pure-strategy Nash equilibria. Int. J. Game Theory \textbf{2}(1), 65--67 (1973)
+\bibitem{salganik06} Salganik, M.J., Dodds, P.S., Watts, D.J.: Experimental study of inequality and unpredictability in an artificial cultural market. Science \textbf{311}(5762), 854--856 (2006)
+\end{thebibliography}
+\end{document}
