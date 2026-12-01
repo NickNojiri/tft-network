@@ -129,7 +129,7 @@ python -m tftnet cascades --leaders pros.csv    # + did pros play each comp befo
 
 ### Track B: VODs with Gemini
 
-See `docs/vod_protocol.md` for picking videos and filling `data/vods/manifest.csv`.
+**Team members: follow `docs/VOD_TEAM_README.md`** (one file per streamer, `scripts/vod_data.py` to add, check and split by patch). `data/vods/catalog.csv` lists ~210 usable Set 18 VODs.
 
 The manifest in the repo has 27 Keane games (two streams, 11/04 and 11/05). Use `gemini-3.5-flash-lite`:
 it reads single frames well and is fast; bigger models time out on full games. Extraction uses ~1-minute

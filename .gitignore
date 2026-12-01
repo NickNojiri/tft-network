@@ -12,3 +12,4 @@ data/vods/gemini_rounds_*.csv
 data/static/cdragon_*
 out/
 demo_run/
+data/vods/manifest.csv
