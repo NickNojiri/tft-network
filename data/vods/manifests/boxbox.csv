@@ -1,0 +1,27 @@
+game_id,video_url,start_s,end_s,channel,streamer_name,streamer_riot_id,patch,final_placement,notes
+boxbox_2026-10-23_g1,https://www.youtube.com/watch?v=eUOJYk4MKaY,813,2950,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g2,https://www.youtube.com/watch?v=eUOJYk4MKaY,2950,5253,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g3,https://www.youtube.com/watch?v=eUOJYk4MKaY,5253,7511,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g4,https://www.youtube.com/watch?v=eUOJYk4MKaY,7511,9886,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g5,https://www.youtube.com/watch?v=eUOJYk4MKaY,9886,11923,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g6,https://www.youtube.com/watch?v=eUOJYk4MKaY,11923,13705,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g7,https://www.youtube.com/watch?v=eUOJYk4MKaY,13705,16310,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g8,https://www.youtube.com/watch?v=eUOJYk4MKaY,16310,18812,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g9,https://www.youtube.com/watch?v=eUOJYk4MKaY,18812,20666,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-23_g10,https://www.youtube.com/watch?v=eUOJYk4MKaY,20666,23309,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-26_g1,https://www.youtube.com/watch?v=vEew7Snnukc,546,2356,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-26_g2,https://www.youtube.com/watch?v=vEew7Snnukc,2356,5128,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-26_g3,https://www.youtube.com/watch?v=vEew7Snnukc,5128,8040,BoxBoxVoD,bob,bob#513,18.5,,chapter mark; end_s = next non-TFT chapter in video description
+boxbox_2026-10-27_g1,https://www.youtube.com/watch?v=aPDuXuKbaxo,517,2927,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-27_g2,https://www.youtube.com/watch?v=aPDuXuKbaxo,2927,5433,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-27_g3,https://www.youtube.com/watch?v=aPDuXuKbaxo,5433,8078,BoxBoxVoD,bob,bob#513,18.5,,chapter mark; end_s = next non-TFT chapter in video description
+boxbox_2026-10-29_g1,https://www.youtube.com/watch?v=Cu-Mg0jpCSs,668,2828,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-29_g2,https://www.youtube.com/watch?v=Cu-Mg0jpCSs,2828,5003,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-10-29_g3,https://www.youtube.com/watch?v=Cu-Mg0jpCSs,5003,8102,BoxBoxVoD,bob,bob#513,18.5,,chapter mark
+boxbox_2026-11-10_g1,https://www.youtube.com/watch?v=rDvDxtukqzs,404,2212,BoxBoxVoD,bob,bob#513,18.6,,chapter mark
+boxbox_2026-11-10_g2,https://www.youtube.com/watch?v=rDvDxtukqzs,2212,4191,BoxBoxVoD,bob,bob#513,18.6,,chapter mark
+boxbox_2026-11-10_g3,https://www.youtube.com/watch?v=rDvDxtukqzs,4191,6717,BoxBoxVoD,bob,bob#513,18.6,,chapter mark
+boxbox_2026-11-10_g4,https://www.youtube.com/watch?v=rDvDxtukqzs,6717,8759,BoxBoxVoD,bob,bob#513,18.6,,chapter mark
+boxbox_2026-11-10_g5,https://www.youtube.com/watch?v=rDvDxtukqzs,8759,11355,BoxBoxVoD,bob,bob#513,18.6,,chapter mark; end_s = next non-TFT chapter in video description
+boxbox_2026-11-13_g1,https://www.youtube.com/watch?v=VR23D04Dte0,607,3386,BoxBoxVoD,bob,bob#513,18.6,,chapter mark
+boxbox_2026-11-13_g2,https://www.youtube.com/watch?v=VR23D04Dte0,3386,5995,BoxBoxVoD,bob,bob#513,18.6,,chapter mark; end_s = next non-TFT chapter in video description
