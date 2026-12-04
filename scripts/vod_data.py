@@ -103,6 +103,7 @@ def cmd_export(streamer: str, src: str = ""):
         if c not in r:
             r[c] = pd.NA
     r = r[ROUND_COLS]
+    r = r[r["stage"].astype(str).str.fullmatch(r"[1-7]-[1-7]")]   # drop misread stages like 3-20
     # Impossible reads (e.g. HP 101) are blanked and flagged instead of failing `check`.
     for col, lo, hi in [("gold", 0, 300), ("hp", 0, 100), ("level", 1, 10)]:
         v = pd.to_numeric(r[col], errors="coerce")
