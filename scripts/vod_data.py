@@ -103,6 +103,13 @@ def cmd_export(streamer: str, src: str = ""):
         if c not in r:
             r[c] = pd.NA
     r = r[ROUND_COLS]
+    # Impossible reads (e.g. HP 101) are blanked and flagged instead of failing `check`.
+    for col, lo, hi in [("gold", 0, 300), ("hp", 0, 100), ("level", 1, 10)]:
+        v = pd.to_numeric(r[col], errors="coerce")
+        bad = v.notna() & ((v < lo) | (v > hi))
+        if bad.any():
+            r.loc[bad, "flags"] = r.loc[bad, "flags"].fillna("").astype(str) + f";{col}_out_of_range_blanked"
+            r.loc[bad, col] = pd.NA
     if r["timestamp"].isna().all():
         r["timestamp"] = pd.to_numeric(r["video_s"]).map(lambda v: f"{int(v // 3600)}:{int(v % 3600 // 60):02d}:{int(v % 60):02d}")
     r["_k"] = r["stage"].map(stage_key)
