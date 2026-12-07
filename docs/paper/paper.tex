@@ -33,7 +33,7 @@ Online multiplayer games are social networks in which strategies spread from gui
 \textbf{Related work.} Information cascades and herding occur when people infer quality from others' choices rather than their own information~\cite{bikh92,banerjee92},~\cite[Ch.~16]{easley10}; in an online music market, social influence made popularity more unequal and less tied to quality~\cite{salganik06},~\cite[Ch.~18]{easley10}. Choosing a resource that loses value as more people choose it is a congestion game, which always has a pure Nash equilibrium~\cite{rosenthal73,nash50},~\cite[Ch.~6, 8]{easley10}; the El Farol and minority games study the same crowding~\cite{arthur94,challet97}. Contests in which everyone pays and one wins are all-pay auctions~\cite{baye96},~\cite[Ch.~9]{easley10}. We use PageRank~\cite{page99},~\cite[Ch.~14]{easley10} and Louvain communities~\cite{blondel08},~\cite[Ch.~3]{easley10}.
 
 \section{Notation and Model}
-\textbf{Data.} Through the public Riot Games API we collected every ranked Set 18 game (patches 18.1--18.7) of Master+ players on 12 servers, plus 6{,}842 NA Silver--Diamond games. Each of 1.08M boards is labeled with its closest TFT Academy guide comp (96.5\% matched). Every estimate is within patch and server. Limitations: we see final boards only, at most 100 games per player, and labels are approximate. For Q4, Gemini 3.5 Flash-Lite read HP, level and placement round by round from 253 YouTube games of one Master+ streamer (18.5, 18.6); a hand check found level reliable (29/29 rounds) but not gold (14/29), so gold is unused.
+\textbf{Data.} Through the public Riot Games API we collected ranked Set 18 games (patches 18.1--18.7) of Master+ players on 12 servers, plus 6{,}842 NA Silver--Diamond games. Each of 1.08M boards is labeled with its closest TFT Academy guide comp (96.5\% matched). Every estimate is within patch and server. Limitations: we see final boards only, at most 100 games per player, and labels are approximate. For Q4, Gemini 3.5 Flash-Lite read HP, level and placement round by round from 253 YouTube games of one Master+ streamer (18.5, 18.6); a hand check found level reliable (29/29 rounds) but not gold (14/29), so gold is unused.
 
 \textbf{Comp-choice game.} A lobby has $N=8$ players, each choosing a comp $c\in C$. With $n_c$ players on $c$ and $m_c$ players on \emph{other} comps of $c$'s unit community, a player's expected placement (lower is better) is
 \begin{equation}
@@ -69,7 +69,7 @@ Placements are relative (the lobby average is 4.5), so herding moves places from
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.58\textwidth]{fig_nash.png}
-\caption{Real vs.\ Nash share of the 10 most-picked comps, NA Master+ 18.4.}
+\caption{Real vs.\ Nash share of the top 10 comps, NA 18.4 (in brackets: placement alone).}
 \label{fig:nash}
 \end{figure}
 
